@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conway's System of Life</title>
+<style>
+:root{color-scheme:dark;--bg:#081310;--ink:#edf5ed;--line:#31453f;--cyan:#a9c7bb;--live:#b9f879;--empty:#46665f;--period:#e3af6a;--open:#ad89ce}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.5 ui-monospace,monospace}
+#field{position:fixed;inset:0;width:100%;height:100%;margin:0;outline:0;pointer-events:none}
+article{position:relative;margin:clamp(12px,3vw,48px) auto;width:min(1060px,94%);background:#101d19;border:1px solid var(--line);padding:clamp(14px,3.2vw,44px);border-radius:16px}
+#play,#run{background:var(--live);color:#102313;font-weight:bold;border-color:transparent;min-width:72px}
+button:hover,select:hover{border-color:var(--live)}
+h2{margin:0;font-size:24px;line-height:1.2}
+.mast,.title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.mast{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--live)}
+.title{margin:18px 0 12px}
+#board{margin:0;touch-action:none;cursor:crosshair}
+#notation{color:var(--live)}
+#seed{width:11ch}
+#code{width:100%;flex:1;min-width:80px}
+#map{margin:0}
+#boardView,#viewport{margin:16px 0;overflow:auto;aspect-ratio:1;width:100%;position:relative;outline:1px solid var(--line)}
+.plot{height:58px;aspect-ratio:auto;image-rendering:auto;background:var(--bg);margin:8px 0}
+#peek[hidden]{display:none}#inspect{flex:1;min-width:0;min-height:1.5em;overflow-wrap:anywhere}
+#intro{margin:0 0 18px;color:var(--cyan);font:16px/1.55 system-ui;max-width:68ch}
+#heat{background:linear-gradient(90deg,#183553,#20b9ae,#ffdf68);height:6px}
+section{min-width:0}summary{cursor:pointer;color:var(--cyan)}details{margin:14px 0}
+@media(max-width:540px){article{width:96%}.controls{gap:7px!important}button,select{min-height:36px}}
+h1,h2{font-family:system-ui;font-weight:550;letter-spacing:-.035em}
+h1{font-size:clamp(31px,5vw,62px);line-height:1.06;margin:18px 0 10px}
+header,.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header{border-block:1px solid var(--line);padding:14px 0}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,292px),1fr));gap:clamp(20px,3vw,40px)}
+button,input,select{font:inherit;color:var(--cyan);background:transparent;border:1px solid var(--line);padding:5px 9px;border-radius:4px}
+button,#map{cursor:pointer}
+button:active{filter:invert(1);transform:scale(.95)}
+button:disabled{opacity:.45;cursor:default}
+input{width:9ch}#size{width:10ch}#limit{min-width:11ch}#speed{height:28px}#rules input{cursor:pointer}#historyPlot,#speedPlot{margin-bottom:16px}#coverage:empty{display:none}input[type=checkbox]{width:auto;accent-color:var(--live)}#limit{width:10ch}
+canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated;outline:1px solid var(--line);margin:16px 0}
+#rules{display:grid;grid-template-columns:auto repeat(9,1fr);align-items:center;text-align:center;margin-top:14px}
+#rules input{width:16px;height:16px;margin:auto;accent-color:var(--live)}
+#breakdown{display:flex;flex-wrap:wrap;gap:20px;align-items:center;margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
+#breakdown[hidden]{display:none}
+#pie{width:clamp(110px,12vw,144px);aspect-ratio:1;border-radius:50%;margin:auto}
+#legend{flex:1;min-width:min(100%,238px);font-variant-numeric:tabular-nums}
+#legend div{display:grid;grid-template-columns:auto 1fr auto 7ch;gap:8px;align-items:center;padding:4px 0}
+#legend div:before{content:"";width:10px;height:10px;border-radius:50%;background:var(--key)}
+#legend b,#legend output{text-align:right;font-weight:normal}
+#legend output{opacity:.8}
+output{font-variant-numeric:tabular-nums}
+#speed{flex:1;min-width:80px;accent-color:var(--live)}
+.controls[hidden]{display:none}
+#page{width:11ch}
+#bar{width:100%;accent-color:var(--live)}
+#percent{width:13ch}
+#coverage,#inspect,#progress,#legend b{overflow-wrap:anywhere}
+#coverage{display:block;margin-top:8px}
+.controls+.controls{margin-top:10px}
+select{background:var(--bg);max-width:100%}
+@media(max-width:800px){button,input,select{padding:5px 6px}header,.controls{gap:8px}.title{min-height:32px}#status{font-size:11px}#play,#run{min-width:56px}#generation{font-size:11px}#intro{font-size:14px}}
+[aria-pressed=true]{background:#284433;color:var(--live);border-color:var(--live)}
+#scopeButtons,#modeButtons{display:flex;gap:4px;flex-wrap:wrap}
+#curveInfo{display:block;overflow-wrap:anywhere}
+body:has(#focus[open]){overflow:hidden}
+#focus{--panel:#101d19;color:var(--ink);background:#060e0c;border:0;padding:0;width:100%;height:100%;max-width:none;max-height:none;inset:0;margin:0;overflow:hidden}
+#focus[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr) auto}
+#focus::backdrop{background:#060e0c}
+#focusTop,#focusFoot,#settings{background:var(--panel);padding:10px 16px;gap:10px}
+#focusTop,#focusFoot{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap}
+#focusTop{border-bottom:1px solid var(--line)}
+#focusFoot{border-top:1px solid var(--line)}
+#focusTop strong{color:var(--live);margin-right:auto}
+#focusFoot>#tempo{flex:1;min-width:175px;margin:0}
+#settings{width:322px;overflow:auto;border-left:1px solid var(--line)}
+#settings>*{margin:12px 0}
+#settings header{border-top:0;padding-top:0}
+#stage{position:relative;isolation:isolate;overflow:hidden;touch-action:none;background-image:radial-gradient(#234137 1px,transparent 1px);background-size:18px 18px}
+#stage>#board,#surface{position:absolute;max-width:none;touch-action:none}
+#stage[data-tool=pan],#stage[data-tool=pan] #board{cursor:grab}
+#stage[data-tool=pan]:active{cursor:grabbing}
+#micro{position:absolute;inset:0;outline:0;margin:0;width:100%;height:100%;aspect-ratio:auto}
+#focus [hidden]{display:none!important}
+#expand{background:var(--live);color:var(--bg);padding:11px 22px;font-weight:bold;font-size:16px}
+#expand::before{content:'⛶';margin-right:8px}
+#expand:hover{filter:brightness(1.1)}
+#focus[data-direct] #showTools,#focus[data-direct] #settings{display:none}
+#focus[data-direct] #stage{grid-column:1/-1}
+#focus:not([data-meta]) .metaOnly{display:none}
+#focus button{min-height:34px}
+#microInfo{color:var(--cyan)}
+#zoomIn,#zoomOut{min-width:36px}
+@media(max-width:760px){
+ #focusTop,#focusFoot{padding:7px;gap:6px}
+ #settings{position:absolute;right:0;top:90px;bottom:90px;width:min(94%,330px);border:1px solid var(--line);z-index:2}
+ #focusTop strong{width:100%;font-size:12px}
+ #focus .controls{gap:6px}
+ #focus button{padding:5px 8px}
+}
+#sizeNote{flex-basis:100%;color:var(--cyan);font-size:12px}
+.warning,#size[aria-invalid=true]{color:#ffc379;border-color:#ffc379}
+#cpuReadout{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex-basis:100%;font-size:12px;color:var(--cyan);font-variant-numeric:tabular-nums}
+#gpuNote:not(:empty){flex-basis:100%;white-space:pre-wrap;overflow-wrap:anywhere;max-height:18vh;overflow:auto;user-select:text}
+#cpuReadout button{font-size:12px;white-space:nowrap;padding:4px 8px}
+#cpuInfo{width:min(390px,90%);padding:16px;border:1px solid var(--line);border-radius:10px;background:#101d19;color:var(--ink);font-size:13px;line-height:1.5}
+#cpuInfo p{margin:10px 0 0}
+#cpuInfo button{float:right}
+#cpuInfo #restartWorkers{float:none;margin-top:10px}
+#cpuInfo b{color:var(--live)}
+#settings .meters{display:none}
+#focus[data-direct] #surface{cursor:inherit}
+#stage[data-tool=draw] #surface{cursor:crosshair}
+#rate{width:10ch}
+.meters{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;font-size:12px;color:var(--cyan)}
+.meters span{display:grid;gap:1px}
+.meter{color:var(--live);font-weight:bold;white-space:nowrap}
+#focus[data-direct] #cycle{display:none}
+
+#focusFoot #tempo{min-width:min(100%,295px)}
+#focusFoot #tempo label{white-space:nowrap}
+#tempo{gap:6px}
+#speed{min-width:60px}
+#tileEditor{background:var(--panel,#101d19);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(94%,520px);padding:16px}
+#tileEditor::backdrop{background:#030906df}
+#tileEditor h2{margin-bottom:12px}
+#tileGrid{display:grid;width:min(100%,56dvh);aspect-ratio:1;margin:14px auto;gap:1px;touch-action:none;user-select:none}
+#tileGrid button{min-height:0;padding:0;border:none;border-radius:1px;background:var(--empty)}
+#tileGrid button[aria-pressed=true],#launchTiles{background:var(--live);color:var(--bg)}
+#tileGrid button:is(:hover,:focus-visible){outline:2px solid var(--ink);z-index:1}
+#tileSummary{color:var(--cyan);font-size:12px}
+#launchTiles{margin-left:auto}
+</style>
+<canvas id="field" aria-hidden="true"></canvas>
+<article>
+<div class="mast"><span>● &nbsp;B3/S23 &nbsp; / &nbsp; 3 gen/s</span><button id="motion">Pause background</button></div>
+<h1>Conway's System of Life</h1>
+<p id="intro">A system for the fastest possible simulation of Conway's game of life with modifiable rules, seeds, and drawing. Have fun! :)</p>
+<header id="setup"><output id="sizeNote" role="status">Size 4–65,536 · Above 2,048 opens a temporary map</output><label>Size <input id="size" type="number" min="4" max="65536" required aria-describedby="sizeNote" value="24"></label>
+<label>Seed <input id="seed" inputmode="numeric" pattern="[0-9]+" maxlength="1024" value="42"></label>
+<div class="meters">
+<span title="Recent checks including worker overlap and excluding skipped regions">Checks/s<output class="meter" id="cellRate">0 cells/s</output></span>
+<span title="Full board updates per second since Start, including skipped regions and repeated tiles">Sustained<output class="meter" id="cellSustained">0 cells/s</output></span>
+<span title="Board area times completed generations since reset">Total cell updates<output class="meter" id="cellTotal">0</output></span>
+</div>
+<select id="pattern" aria-label="Starting pattern"><option value="">Patterns</option><option>Glider</option><option>Blinker</option><option>Toad</option><option>R-pentomino</option><option value="otca">OTCA metapixel · ON</option><option value="otca-off">OTCA metapixel · OFF</option></select>
+<button id="clear">Clear board</button><button id="share">Copy link</button>
+<div id="cpuReadout"><output id="diagnostics" aria-live="off" title="Browser-reported CPU threads and workers assigned to this simulation"></output>
+<button popovertarget="cpuInfo">CPU info</button>
+<span role="group" aria-label="Simulation engine"><button id="cpuMode" aria-pressed="true">CPU</button> <button id="gpuMode" aria-pressed="false">WebGPU</button></span><output id="gpuNote" class="warning" aria-live="polite"></output><output id="patternNote"></output>
+<aside id="cpuInfo" popover aria-label="CPU usage">
+<button popovertarget="cpuInfo" popovertargetaction="hide">Close</button>
+<b>CPU usage</b>
+<p id="workerNote"></p>
+<p><label>OTCA and large map workers <select id="workerCount"><option value="0">Auto</option></select></label></p>
+<p id="workerHint">Applies when you load OTCA or open a board above 2,048.</p>
+<button id="restartWorkers" hidden>Apply and restart from seed</button>
+<p id="workerWarning" class="warning" hidden>Extra workers can slow down lower-end devices. Try Auto if the page stutters.</p>
+<p>Your browser may report fewer threads than your CPU has. That can limit performance. More workers can add overhead. 1B cells/s means one billion cells per second.</p>
+<p><b>Checks/s</b> counts work the engine performs. OTCA can skip stable regions, so this number may drop even while the simulation runs quickly.</p>
+<p><b>Sustained</b> counts the entire board for each completed tick, including skipped regions and repeated tiles.</p>
+</aside></div></header>
+<main>
+<section>
+<div class="title"><h2>Simulator</h2><div class="controls"><button id="expand">Map mode</button></div><strong id="notation"></strong></div>
+<output id="metaSize"></output>
+<div class="controls" id="transport"><button id="play">Start</button><button id="step">Step</button><button id="reset">Reset</button><output id="generation"></output></div>
+<div class="controls" id="tempo"><label for="speed">Speed</label><input id="speed" type="range" min="0" max="16" step="1" value="3"><label><input id="rate" placeholder="Max" type="number" min="1" max="100000" value="10" required> gen/s</label><button id="maxSpeed" aria-pressed="false">Max</button></div>
+<div id="parallel" hidden>
+<div class="controls"><label>CPU <select id="strategy"><option value="auto">Automatic</option><option value="dense">Parallel strips</option><option value="sparse">Adaptive tiles</option><option value="single">Single worker</option></select></label></div>
+<div id="jumpControls" class="controls"><select id="jumpSteps" aria-label="Jump generations"><option>64</option><option selected>1024</option><option>35328</option><option>65536</option></select><button id="jump">HashLife jump</button></div>
+</div>
+<div id="boardView"><canvas title="Drag to draw or erase" id="board" aria-label="Simulator grid"></canvas></div>
+<div class="controls"><label>Zoom <select id="boardZoom"><option>1×</option><option>2×</option><option>4×</option><option>8×</option><option>16×</option><option>32×</option></select></label><output id="backend"></output></div>
+<div class="controls" id="seedTools"><label for="code">Board seed</label><input id="code" spellcheck="false"><button id="copy">Copy seed</button></div>
+<div class="controls" id="storage"><button id="saveBoard">Save board</button><button id="loadBoard">Load board</button><input hidden id="boardFile" type="file" accept=".board"><output id="fileStatus"></output></div>
+<a id="credit" hidden href="https://www.conwaylife.com/patterns/otcametapixel.rle">OTCA metapixel · Brice Due, 2006 · RLE</a>
+<div id="rules"></div>
+<p id="effects" class="controls"><label><input type="checkbox" id="ages"> Cell age</label><label><input type="checkbox" id="trails"> Trails</label><label title="Center squares show births and deaths one generation ahead"><input type="checkbox" id="forecast"> Next tick</label></p>
+<div id="stats"></div><canvas class="plot" id="historyPlot" width="480" height="70" aria-label="Population and changed cells"></canvas>
+</section>
+<section id="sweepPanel">
+<div class="title"><h2>Multiverse</h2><output id="status"></output></div>
+<div class="controls">All <span id="modeButtons"></span><select hidden id="mode" aria-label="Multiverse"><option value="rules">All rules · one board</option><option value="boards">All boards · one rule</option></select></div>
+<div id="scopeControls" class="controls" hidden>
+<span id="scopeButtons"></span><select hidden id="scope" aria-label="Board selection"><option value="page">Current page</option><option value="sample">Random sample across all pages</option><option value="all">All pages</option></select>
+<label id="fraction" hidden>Sample <input id="percent" type="number" step="any" min="1e-308" max="100" value="10" required> %</label><label id="timedLabel" hidden><input type="checkbox" id="timed"> ≈ 10 seconds</label>
+</div>
+<div id="pages" class="controls" hidden><button id="prev" aria-label="Previous page">←</button><label>Page <input id="page" value="1" inputmode="numeric"></label><button id="nextPage" aria-label="Next page">→</button></div>
+
+<div class="controls"><label>Generation limit <input id="limit" type="number" min="1" max="1000000" value="2049"></label><button id="run">Run</button></div>
+<div id="viewport"><canvas width="512" height="512" id="map" aria-label="Birth mask across, survival mask down"></canvas></div>
+<div class="controls"><select id="view" aria-label="Map coloring"><option>Outcome</option><option>Resolution time</option></select>
+<select id="filter" aria-label="Outcome filter"><option>All outcomes</option><option>Extinct</option><option>Static</option><option>Periodic</option><option>Unresolved</option></select>
+<select id="zoom" aria-label="Map zoom"><option>1×</option><option>2×</option><option>4×</option><option>8×</option></select></div>
+<div id="scale" hidden><div id="heat"></div>Early → late · Purple = unresolved</div>
+<output id="coverage"></output><div class="controls"><canvas id="peek" width="56" height="56" style="width:56px" hidden></canvas><output id="inspect"></output></div>
+<progress id="bar" aria-label="Multiverse progress" value="0" max="1"></progress>
+<output id="progress">0 / 262,144</output>
+<div>Resolved by generation · logarithmic scale</div>
+<canvas class="plot" id="curve" width="480" height="70" aria-label="Cumulative percent resolved by generation"></canvas>
+<output id="curveInfo"></output><button id="applyLimit" disabled>Use 99.5% limit</button>
+<footer id="breakdown" hidden>
+<div id="pie" role="img" aria-label="Multiverse results" aria-describedby="legend"></div>
+<div id="legend"></div>
+</footer>
+<output id="eta"></output>
+<div>Throughput · B cells/s</div><canvas class="plot" id="speedPlot" width="480" height="70" aria-label="Throughput in B cells/s"></canvas>
+<div class="controls"><label>Workers <input id="threads" type="number" min="1" max="32"></label><span class="warning" id="threadWarning" hidden>Extra workers may slow down lower-end devices.</span><button id="export" disabled>Export page CSV</button></div>
+</section>
+<p id="largeNote" hidden>Large board · Simulator only. Multiverse sweeps support up to 128 × 128. Use Copy seed for large boards.</p>
+</main>
+<!-- Project writing goes here. -->
+</article>
+<dialog id="tileEditor" aria-labelledby="tileHeading">
+<h2 id="tileHeading">Choose OTCA cells</h2>
+<div class="controls"><label>Size <select id="tileSide"></select></label><button id="useBoard">Use current board</button><button id="blankTiles">Clear</button><output id="tileSummary"></output></div>
+<p class="warning" id="tileWarning" hidden></p>
+<div id="tileGrid" role="group" aria-label="Starting cells"></div>
+<div class="controls"><button id="cancelTiles">Cancel</button><button id="launchTiles">Open OTCA map</button></div>
+</dialog>
+<dialog id="focus" aria-label="Simulator map">
+<div id="focusTop">
+<strong id="mapTitle"></strong><div class="meters">
+<span title="Recent checks including worker overlap and excluding skipped regions">Checks/s<output class="meter" id="mapRate">0 cells/s</output></span>
+<span title="Full board updates per second since Start, including skipped regions and repeated tiles">Sustained<output class="meter" id="mapSustained">0 cells/s</output></span>
+<span title="Board area times completed generations since reset">Total cell updates<output class="meter" id="mapTotal">0</output></span>
+</div>
+<button id="move">Pan</button><button id="pen">Draw</button>
+<button id="zoomOut" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="zoomIn" aria-label="Zoom in">+</button>
+<output id="magnification"></output>
+<button id="showTools">Tools</button>
+<button id="mapOTCA">Load OTCA</button><button id="simMap" hidden>Simulator map</button>
+<button id="exitMap">Exit map</button>
+</div>
+<div id="stage" data-tool="pan"><canvas id="micro" class="metaOnly" aria-label="Map cells"></canvas><div id="surface" class="metaOnly"></div></div>
+<aside id="settings"><div id="tileTools" hidden><strong>OTCA</strong> <output id="tileSize"></output><p><label>Starting tile seed <input id="tileCode" readonly></label></p>
+<div class="controls"><button id="copyTiles">Copy seed</button><button id="shareTiles">Copy starting link</button></div>
+<p>Cell rules <button id="lifeRule">B3/S23</button></p></div></aside>
+<div id="focusFoot">
+<div class="metaOnly controls"><button id="microPlay">Start</button><button id="microStep">Step</button><button id="microReset">Reset</button><button id="microClear" hidden>Clear</button><button id="cycle">Next Life step</button><output id="microInfo"></output></div>
+</div>
+</dialog>
+<script src="sweep.js"></script>
+<script src="engine.js"></script>
+<script src="large.js"></script>
+<script type="text/plain" id="otcaData">OTCA_DATA</script>
+<script type="text/plain" id="otcaOffData">OTCA_OFF_DATA</script>
+<script type="text/plain" id="metaOn">META_ON</script>
+<script type="text/plain" id="metaOff">META_OFF</script>
+<script src="period.js"></script>
+<script src="raster.js"></script>
+<script src="meta.js"></script>
+<script src="gpu.js"></script>
+<script src="gpuRaster.js"></script>
+<script src="backend.js"></script>
+<script src="app.js"></script>
+<script src="navigation.js"></script>
+<script src="focus.js"></script>
+<script src="patterns.js"></script>
+<script src="guns.js"></script>
+<script src="library.js"></script>
+</html>

@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "sh build.sh",
+    "test:gpu": "node test-gpu.cjs && node test-resident.cjs",
+    "test": "node test-network.cjs && node test.cjs && node test-meta.cjs && node test-large.cjs && node test-logic.cjs && node test-sparse.cjs && node test-odd.cjs && node test-direct.cjs && node test-raster.cjs && node test-period.cjs && node test-shared.cjs && node test-browser.cjs && node test-stripes.cjs && node test-map.cjs",
+    "optimize": "node optimize.cjs"
+  },
+  "devDependencies": {"playwright": "1.61.0"}
+}
